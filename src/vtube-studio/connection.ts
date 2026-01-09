@@ -2,10 +2,7 @@ import vts from 'vtubestudio'
 import { WebSocket } from 'ws'
 import { getAuthToken, setAuthToken } from './authentication'
 
-/**
- * VTube Studio API Client instance
- * Shared across all VTube Studio API modules
- */
+
 export const apiClient = new vts.ApiClient({
     authTokenGetter: getAuthToken,
     authTokenSetter: async (authenticationToken: string) => {
@@ -16,9 +13,7 @@ export const apiClient = new vts.ApiClient({
     webSocketFactory: url => new WebSocket(url),
 })
 
-/**
- * Initialize connection and set up event listeners
- */
+
 export function initializeConnection(): void {
     apiClient.on('connect', async () => {
         console.log('Connected to VTube Studio');
@@ -34,10 +29,6 @@ export function initializeConnection(): void {
     });
 }
 
-/**
- * Connect to VTube Studio
- * @returns Promise that resolves when connected
- */
 export async function connect(): Promise<void> {
     try {
         
@@ -48,9 +39,6 @@ export async function connect(): Promise<void> {
     }
 }
 
-/**
- * Disconnect from VTube Studio
- */
 export async function disconnect(): Promise<void> {
     try {
         await apiClient.disconnect();
@@ -61,9 +49,6 @@ export async function disconnect(): Promise<void> {
     }
 }
 
-/**
- * Check if connected to VTube Studio
- */
 export function isConnected(): boolean {
     return apiClient.isConnected;
 }
