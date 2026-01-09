@@ -1,0 +1,21 @@
+{
+  "name": "open-neuro",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "@elevenlabs/elevenlabs-js": "^2.29.0",
+    "@types/ws": "^8.18.1",
+    "openai": "^6.15.0",
+    "uuid": "^13.0.0",
+    "vtubestudio": "^3.11.0",
+    "ws": "^8.19.0",
+    "zod": "^4.3.5"
+  }
+}
