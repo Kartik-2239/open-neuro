@@ -11,9 +11,12 @@
   },
   "dependencies": {
     "@elevenlabs/elevenlabs-js": "^2.29.0",
+    "@openrouter/ai-sdk-provider": "^2.8.0",
     "@types/ws": "^8.18.1",
+    "ai": "^6.0.159",
     "openai": "^6.15.0",
     "uuid": "^13.0.0",
+    "vercel-minimax-ai-provider": "^0.0.2",
     "vtubestudio": "^3.11.0",
     "ws": "^8.19.0",
     "zod": "^4.3.5"

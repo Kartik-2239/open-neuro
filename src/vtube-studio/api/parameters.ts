@@ -10,6 +10,7 @@ export class ParametersAPI {
    * @param value - The value to set (typically 0-1)
    * @param weight - How much to apply this value (0-1, default 1)
    */
+  
   async setParameter(
     parameterId: string,
     value: number,

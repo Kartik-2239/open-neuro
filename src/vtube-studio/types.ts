@@ -8,6 +8,20 @@ export enum Emotion {
   SURPRISED = 'surprised',
   NEUTRAL = 'neutral',
   TALKING = 'talking',
+  CROWN = 'crown',
+  CAT_EARS = 'cat_ears',
+  TONGUE = 'tongue',
+  WHITE_EYES = 'white_eyes',
+  WINGS = 'wings',
+  SMIRK_LEFT = 'smirk_left',
+  LOVE_EYES = 'love_eyes',
+  CONTROLLER = 'controller',
+  MONEY_EYES = 'money_eyes',
+  SMIRK_RIGHT = 'smirk_right',
+  CONFUSED = 'confused',
+  UNBOUND_HAIR = 'unbound_hair',
+  STREAM_SUIT = 'stream_suit',
+  PONYTAIL = 'ponytail',
 }
 
 /**

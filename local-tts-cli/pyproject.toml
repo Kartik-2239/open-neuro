@@ -1,0 +1,14 @@
+[project]
+name = "local-tts-cli"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi[standard]>=0.135.3",
+    "kokoro",
+    "mlx-audio>=0.4.2",
+    "playaudio>=1.0.5",
+    "sounddevice",
+    "websockets>=16.0",
+]

@@ -9,7 +9,7 @@ export const apiClient = new vts.ApiClient({
         await setAuthToken(authenticationToken);
     },
     pluginName: 'Open-Neuro',
-    pluginDeveloper: 'Kart',
+    pluginDeveloper: 'Someone',
     webSocketFactory: url => new WebSocket(url),
 })
 
@@ -30,13 +30,14 @@ export function initializeConnection(): void {
 }
 
 export async function connect(): Promise<void> {
-    try {
-        
-        console.log('Successfully connected to VTube Studio');
-    } catch (error) {
-        console.error('Failed to connect to VTube Studio:', error);
-        throw error;
-    }
+    return new Promise((resolve, reject) => {
+        initializeConnection();
+        apiClient.on('connect', () => {
+            console.log('Successfully connected to VTube Studio');
+            resolve();
+        });
+        apiClient.on('error', reject);
+    });
 }
 
 export async function disconnect(): Promise<void> {

@@ -17,7 +17,7 @@ export default class LongTermMemory implements LongTerm {
         this.memoryId = memoryId;
         this.memory = memory;
         this.createdAt = Date.now();
-        this.jsonStorage = new JSONStorage("/Users/kartikkannan/Desktop/open-neuro/src/storage/data/memory/memory.json");
+        this.jsonStorage = new JSONStorage();
     }
     async searchMemory(query: string): Promise<Memory[]> {
         // search the long term memory for the query

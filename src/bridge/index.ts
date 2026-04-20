@@ -14,58 +14,75 @@ export class Bridge {
     constructor() {
         this.ai = new Ai();
     }
-    async getEmotionFromResponse(response: string) {
-        const openai = new OpenAI({
-            apiKey: process.env.GROQ_API_KEY,
-            baseURL: "https://api.groq.com/openai/v1",
-        });
-        const res = await openai.chat.completions.create({
-            model: "openai/gpt-oss-20b",
-            messages: [{ role: "user", content: response + "What emotion should the vtuber be in based on the response?, enum values are: " + Object.values(Emotion).join(", ") + "Onle return the emotion, no other text" }],
-        });
-        if (!res.choices[0]?.message?.content) {
-            return Emotion.NEUTRAL;
-        }
-        const m = res.choices[0].message.content;
-        console.log("Emotion from response:", m);
-        let emotion = null;
-        Object.values(EMOTION_TO_EXPRESSION).forEach((value) => {
-            if (value.includes(m)) {
-                emotion = value;
-                return;
-            }
-        });
-        return emotion;
-    }
+
     async run(prompt: string) {
-        const response = await this.ai.run(prompt);
-        // console.log("Executing command: python", process.cwd() + "/local-tts-cli/cli.py", response);
-        // exec(`${process.cwd()}/local-tts-cli/.venv/bin/python ${process.cwd()}/local-tts-cli/cli.py "${response}"`, async (error, stdout, stderr) => {
-        //     if (error) {
-        //         console.error("Error executing command:", error);
-        //     }
-        //     console.log("stdout:", stdout);
-        //     await expressionController.startTalking();
-        // });
-        const emotion = await this.getEmotionFromResponse(response);
-        if (emotion) {
-            await expressionController.setEmotion(emotion);
-        }
-        const pythonProcess = spawn(`${process.cwd()}/local-tts-cli/.venv/bin/python`, [process.cwd() + "/local-tts-cli/cli.py", response]);
-        pythonProcess.stdout.on("data", async (data) => {
-            const output = data.toString();
-            console.log("stdout:", output);
-            if (output.includes("playing audio")) {
-                await expressionController.startTalking();
+        await connect();
+
+        let buffer = "";
+        const sentences: string[] = [];
+        let sentIndex = 0; 
+        let recvIndex = 0;
+
+        const websocket = new WebSocket("ws://localhost:8000/ws")
+
+        websocket.onopen = () => console.log("websocket connected")
+        websocket.onclose = () => console.log("websocket closed")
+
+        websocket.onmessage = async (event) => {
+            console.log(event.data)
+            if (event.data === "start_talking"){
+                const currentSentence = sentences[sentIndex - 1]; // sentIndex is incremented when sending
+                const emotionMatch = currentSentence?.match(/\[(.*?)\]/);
+                if (emotionMatch && emotionMatch[1]) {
+                    const emotionStr = emotionMatch[1].toUpperCase();
+                    const emotionKey = emotionStr as keyof typeof Emotion;
+                    if (Emotion[emotionKey]) {
+                        await expressionController.setEmotion(Emotion[emotionKey]);
+                    } else {
+                        await expressionController.setEmotion(Emotion.NEUTRAL);
+                    }
+                }
+
+                await expressionController.startTalking()
+            }else if(event.data === "stop_talking"){
+                await expressionController.stopTalking()
+                await expressionController.setEmotion(Emotion.NEUTRAL)
+                recvIndex++;
+                if (sentIndex < sentences.length) {
+                    websocket.send(sentences[sentIndex++] ?? "");
+                }
             }
-        });
-        // pythonProcess.stderr.on("data", (data) => {
-        //     console.error("stderr:", data.toString());
+    }
+
+    function pushSentence(s: string) {
+        if (s.length > 1){
+            sentences.push(s);
+            if (sentIndex === recvIndex) {
+                websocket.send(sentences[sentIndex++] ?? "");
+            }
+        }
+    }
+
+    for await (const chunk of this.ai.run(prompt)) {
+        buffer += chunk;
+        const parts = buffer.split(/(?<=[.!?])/);
+        buffer = parts.pop() || "";
+        for (const p of parts) pushSentence(p.trim());
+    }
+
+    if (buffer.trim()) pushSentence(buffer.trim());
+        // const pythonProcess = spawn(`${process.cwd()}/local-tts-cli/.venv/bin/python`, [process.cwd() + "/local-tts-cli/cli.py", textPart]);
+        // pythonProcess.stdout.on("data", async (data) => {
+        //     const output = data.toString();
+        //     console.log("stdout:", output);
+        //     if (output.includes("playing audio")) {
+        //         await expressionController.startTalking();
+        //     }
         // });
-        pythonProcess.on("close", async (code) => {
-            console.log("child process exited with code", code);
-            await expressionController.reset();
-        });
+        // pythonProcess.on("close", async (code) => {
+        //     console.log("child process exited with code", code);
+        //     await expressionController.reset();
+        // });
     }
 }
 

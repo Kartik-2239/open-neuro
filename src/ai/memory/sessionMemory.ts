@@ -40,9 +40,13 @@ export default class SessionMemory {
   
     getMessagesForAPI(sessionId: string) {
       const session = this.getSession(sessionId);
-      return session?.messages.map(msg => ({
-        role: msg.role,
-        content: msg.content
-      }));
+      if (session){
+        return session?.messages.map(msg => ({
+          role: msg.role,
+          content: msg.content
+        }));
+      }else {
+        return []
+      }
     }
   }

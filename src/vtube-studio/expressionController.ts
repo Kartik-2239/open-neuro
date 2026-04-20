@@ -58,7 +58,7 @@ class ExpressionController {
     }
   }
 
-  async startTalking(frequency: number = 4, intensity: number = 0.7): Promise<void> {
+  async startTalking( intensity: number = 0.7, frequency: number = 4): Promise<void> {
     try {
       if (this.isTalking) {
         console.log('Already talking');
@@ -112,6 +112,7 @@ class ExpressionController {
 
       this.isTalking = false;
 
+      // const mouthParams = ['ParamMoutOpenY'];
       const mouthParams = ['MouthOpen'];
       for (const paramId of mouthParams) {
         try {
