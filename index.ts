@@ -3,9 +3,19 @@ import { connect } from "./src/vtube-studio/connection";
 import { expressionController } from "./src/vtube-studio/expressionController";
 import { Emotion } from "./src/vtube-studio/types";
 import Ai from "./src/ai";
+import { getExpressionFile } from "./src/vtube-studio";
 
-// const bridge = new Bridge();
-// bridge.run("you just lost 100 subs oh no");
+const bridge = new Bridge();
+console.log("running 1")
+await bridge.run("make a joke about anime fans")
+
+
+
+
+
+
+
+
 
 
 

@@ -5,8 +5,9 @@ import Ai from "../ai";
 import { createAudioStreamFromText } from "../tts";
 import { Emotion, initializeConnection, reset, setEmotion, startTalking, stopTalking } from "../vtube-studio";
 import OpenAI from "openai";
-import { connect } from "../vtube-studio/connection";
+import { apiClient, connect } from "../vtube-studio/connection";
 import { EMOTION_TO_EXPRESSION } from "../vtube-studio/emotionMap";
+import { getVolume } from "./utils";
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 export class Bridge {
@@ -16,22 +17,25 @@ export class Bridge {
     }
 
     async run(prompt: string) {
-        await connect();
+        if (!apiClient.isConnected){
+            await connect();
+        }
+        return new Promise<void>(async(resolve) => {
+            let isGenerationDone = false;
+            let buffer = "";
+            const sentences: string[] = [];
+            let sentIndex = 0; 
+            let recvIndex = 0;
 
-        let buffer = "";
-        const sentences: string[] = [];
-        let sentIndex = 0; 
-        let recvIndex = 0;
+            const websocket = new WebSocket("ws://localhost:8000/ws")
 
-        const websocket = new WebSocket("ws://localhost:8000/ws")
+            websocket.onopen = () => console.log("websocket connected")
+            websocket.onclose = () => console.log("websocket closed")
 
-        websocket.onopen = () => console.log("websocket connected")
-        websocket.onclose = () => console.log("websocket closed")
-
-        websocket.onmessage = async (event) => {
-            console.log(event.data)
-            if (event.data === "start_talking"){
-                const currentSentence = sentences[sentIndex - 1]; // sentIndex is incremented when sending
+            websocket.binaryType = "arraybuffer";
+            websocket.onmessage = async (event) => {
+                if (event.data instanceof ArrayBuffer) {
+                const currentSentence = sentences[sentIndex - 1];
                 const emotionMatch = currentSentence?.match(/\[(.*?)\]/);
                 if (emotionMatch && emotionMatch[1]) {
                     const emotionStr = emotionMatch[1].toUpperCase();
@@ -42,48 +46,75 @@ export class Bridge {
                         await expressionController.setEmotion(Emotion.NEUTRAL);
                     }
                 }
+                
+                const wavData = Buffer.from(event.data as ArrayBuffer);
+                const tempPath = `/Users/kartikkannan/Desktop/File/open-neuro/tmp/speech_${Date.now()}.wav`;
+                await Bun.write(tempPath, wavData);
+                const audioProcess = Bun.spawn(["afplay", tempPath]); 
 
-                await expressionController.startTalking()
-            }else if(event.data === "stop_talking"){
-                await expressionController.stopTalking()
-                await expressionController.setEmotion(Emotion.NEUTRAL)
+                const runAnimation = async () => {
+                    const FPS = 12
+                    const chunkSize = Math.floor(24000 / FPS) * 2;
+
+                    const dataStart = 44;
+                    let smoothed = 0;
+                    for (let i = dataStart; i < wavData.byteLength-1; i += chunkSize) {
+                        const chunk = wavData.subarray(i, i + chunkSize);
+
+                        const volume = getVolume(chunk, 0.3);
+                        smoothed = smoothed * 0.2 + volume * 0.7;
+                        await expressionController.setMouthVolume(smoothed);
+                        await new Promise(r => setTimeout(r, 1000 / FPS));
+                    }
+
+                    await expressionController.setMouthVolume(0);
+                }
+
+                await Promise.all([
+                    audioProcess.exited,
+                    runAnimation()
+                ])
+                await Bun.spawn(["rm", tempPath]);
+                
+            } else if (event.data === "stop_talking") {
+                // await expressionController.stopTalking();
+                await expressionController.setMouthVolume(0);
+                await expressionController.setEmotion(Emotion.NEUTRAL);
                 recvIndex++;
                 if (sentIndex < sentences.length) {
                     websocket.send(sentences[sentIndex++] ?? "");
+                }else if (isGenerationDone){// && sentIndex === sentences.length){
+                    await expressionController.setMouthVolume(0);
+                    websocket.close()
+                    resolve()
                 }
             }
-    }
+                
+        }
 
-    function pushSentence(s: string) {
-        if (s.length > 1){
-            sentences.push(s);
-            if (sentIndex === recvIndex) {
-                websocket.send(sentences[sentIndex++] ?? "");
+        function pushSentence(s: string) {
+            if (s.length > 1){
+                sentences.push(s);
+                if (sentIndex === recvIndex) {
+                    websocket.send(sentences[sentIndex++] ?? "");
+                }
             }
         }
-    }
 
-    for await (const chunk of this.ai.run(prompt)) {
-        buffer += chunk;
-        const parts = buffer.split(/(?<=[.!?])/);
-        buffer = parts.pop() || "";
-        for (const p of parts) pushSentence(p.trim());
-    }
+        for await (const chunk of this.ai.run(prompt)) {
+            buffer += chunk;
+            const parts = buffer.split(/(?<=[.!?])/);
+            buffer = parts.pop() || "";
+            for (const p of parts) pushSentence(p.trim());
+        }
 
-    if (buffer.trim()) pushSentence(buffer.trim());
-        // const pythonProcess = spawn(`${process.cwd()}/local-tts-cli/.venv/bin/python`, [process.cwd() + "/local-tts-cli/cli.py", textPart]);
-        // pythonProcess.stdout.on("data", async (data) => {
-        //     const output = data.toString();
-        //     console.log("stdout:", output);
-        //     if (output.includes("playing audio")) {
-        //         await expressionController.startTalking();
-        //     }
-        // });
-        // pythonProcess.on("close", async (code) => {
-        //     console.log("child process exited with code", code);
-        //     await expressionController.reset();
-        // });
-    }
+        if (buffer.trim()) pushSentence(buffer.trim());
+        isGenerationDone = true;
+
+        // if (sentences.length === 0) resolve()
+        // else if (sentIndex === sentences.length && recvIndex === sentences.length) resolve()
+        })
+    }   
 }
 
 export default Bridge;

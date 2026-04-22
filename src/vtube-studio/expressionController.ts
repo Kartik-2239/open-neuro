@@ -128,6 +128,14 @@ class ExpressionController {
     }
   }
 
+  async setMouthVolume(volume: number): Promise<void> {
+    const clamped = Math.min(1, Math.max(0, volume));
+    try {
+      await this.parametersAPI.setParameter('MouthOpen', clamped, 1);
+    } catch (e) {
+    }
+  }
+
   async reset(): Promise<void> {
     try {
       await this.setEmotion(Emotion.NEUTRAL);
