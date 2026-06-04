@@ -1,15 +1,44 @@
 # open-neuro
 
+A much much worse version of neurosama, uses ai sdk and kokoro a local tts model.
 
-- [x] Improve ai
-- [x] Improve animations
-- [ ] Get a better text to speech# open-neuro
+Video: https://x.com/notKartikk/status/2046952535832039618/video/1
 
+## OpenRouter
 
-# lets think of the most important tools
+```bash
+cp .env.example .env
+```
 
-- get current tools (not a tool but needed)
-- websocket connection and it should be able to make changes and get back a response of what changed - which means it should have the prompt usage guide
-- it should be able to see what is happening in the game
-- allow pressing hotkeys to change stuff
+```env
+OPENROUTER_API_KEY=sk-or-v1-...
+```
 
+## Model
+
+`src/ai/index.ts`
+
+```ts
+model: openrouter("x-ai/grok-4.1-fast")
+```
+
+## App
+
+```bash
+bun install
+bun run index.ts
+```
+
+## Python TTS
+
+```bash
+cd local-tts-cli
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv sync
+uv run uvicorn main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+```bash
+cd local-tts-cli
+uv run python cli.py "hello"
+```

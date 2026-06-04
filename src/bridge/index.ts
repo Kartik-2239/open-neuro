@@ -34,62 +34,65 @@ export class Bridge {
 
             websocket.binaryType = "arraybuffer";
             websocket.onmessage = async (event) => {
-                if (event.data instanceof ArrayBuffer) {
-                const currentSentence = sentences[sentIndex - 1];
-                const emotionMatch = currentSentence?.match(/\[(.*?)\]/);
-                if (emotionMatch && emotionMatch[1]) {
-                    const emotionStr = emotionMatch[1].toUpperCase();
-                    const emotionKey = emotionStr as keyof typeof Emotion;
-                    if (Emotion[emotionKey]) {
-                        await expressionController.setEmotion(Emotion[emotionKey]);
-                    } else {
-                        await expressionController.setEmotion(Emotion.NEUTRAL);
-                    }
-                }
-                
-                const wavData = Buffer.from(event.data as ArrayBuffer);
-                const tempPath = `/Users/kartikkannan/Desktop/File/open-neuro/tmp/speech_${Date.now()}.wav`;
-                await Bun.write(tempPath, wavData);
-                const audioProcess = Bun.spawn(["afplay", tempPath]); 
-
-                const runAnimation = async () => {
-                    const FPS = 12
-                    const chunkSize = Math.floor(24000 / FPS) * 2;
-
-                    const dataStart = 44;
-                    let smoothed = 0;
-                    for (let i = dataStart; i < wavData.byteLength-1; i += chunkSize) {
-                        const chunk = wavData.subarray(i, i + chunkSize);
-
-                        const volume = getVolume(chunk, 0.3);
-                        smoothed = smoothed * 0.2 + volume * 0.7;
-                        await expressionController.setMouthVolume(smoothed);
-                        await new Promise(r => setTimeout(r, 1000 / FPS));
-                    }
-
+                if (event.data === "stop_talking") {
+                    // await expressionController.stopTalking();
                     await expressionController.setMouthVolume(0);
-                }
+                    await expressionController.setEmotion(Emotion.NEUTRAL);
+                    recvIndex++;
+                    if (sentIndex < sentences.length) {
+                        websocket.send(sentences[sentIndex++] ?? "");
+                    }else if (isGenerationDone){// && sentIndex === sentences.length){
+                        await expressionController.setMouthVolume(0);
+                        websocket.close()
+                        resolve()
+                    }
+                } else {
+                    const { audio, phonemes } = JSON.parse(event.data);
+                    // console.log(phonemes)
+                    const bytes = new Uint8Array(audio.match(/.{1,2}/g).map((b: string) => parseInt(b, 16)));
 
-                await Promise.all([
-                    audioProcess.exited,
-                    runAnimation()
-                ])
-                await Bun.spawn(["rm", tempPath]);
-                
-            } else if (event.data === "stop_talking") {
-                // await expressionController.stopTalking();
-                await expressionController.setMouthVolume(0);
-                await expressionController.setEmotion(Emotion.NEUTRAL);
-                recvIndex++;
-                if (sentIndex < sentences.length) {
-                    websocket.send(sentences[sentIndex++] ?? "");
-                }else if (isGenerationDone){// && sentIndex === sentences.length){
-                    await expressionController.setMouthVolume(0);
-                    websocket.close()
-                    resolve()
+                    const currentSentence = sentences[sentIndex - 1];
+                    const emotionMatch = currentSentence?.match(/\[(.*?)\]/);
+                    if (emotionMatch && emotionMatch[1]) {
+                        const emotionStr = emotionMatch[1].toUpperCase();
+                        const emotionKey = emotionStr as keyof typeof Emotion;
+                        if (Emotion[emotionKey]) {
+                            await expressionController.setEmotion(Emotion[emotionKey]);
+                        } else {
+                            await expressionController.setEmotion(Emotion.NEUTRAL);
+                        }
+                    }
+                    
+                    const wavData = Buffer.from(bytes);
+                    const tempPath = `./../../tmp/speech_${Date.now()}.wav`;
+                    await Bun.write(tempPath, wavData);
+                    const audioProcess = Bun.spawn(["afplay", tempPath]); 
+
+                    const runAnimation = async () => {
+                        const FPS = 12
+                        const chunkSize = Math.floor(24000 / FPS) * 2;
+
+                        const dataStart = 44;
+                        let smoothed = 0;
+                        for (let i = dataStart; i < wavData.byteLength-1; i += chunkSize) {
+                            const chunk = wavData.subarray(i, i + chunkSize);
+
+                            const volume = getVolume(chunk, 0.3);
+                            smoothed = smoothed * 0.2 + volume * 0.7;
+                            await expressionController.setMouthVolume(smoothed);
+                            await new Promise(r => setTimeout(r, 1000 / FPS));
+                        }
+
+                        await expressionController.setMouthVolume(0);
+                    }
+
+                    await Promise.all([
+                        audioProcess.exited,
+                        runAnimation()
+                    ])
+                    await Bun.spawn(["rm", tempPath]);
+                    
                 }
-            }
-                
         }
 
         function pushSentence(s: string) {

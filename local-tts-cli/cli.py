@@ -16,8 +16,6 @@ def play_audio(text: str) -> Generator[str, None, None]:
     yield "playing audio"
 
     for i, (gs, ps, audio) in enumerate(generator):
-        # sf.write(f'/Users/kartikkannan/Desktop/open-neuro/local-tts-cli/{i}.wav', audio, 24000)
-        # yield "success"
         sd.play(audio, 24000)
         sd.wait()
     end_time = time()
